@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DSD Order System</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* ============================================================
+           BASE STYLES - Mobile-first DSD Driver Interface
+           Design priorities: Speed, one-handed use, poor lighting
+           ============================================================ */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        :root {
+            --primary: #1a56db;
+            --brand-costena: #dc2626;
+            --brand-jumex: #2563eb;
+            --brand-kerns: #16a34a;
+            --primary-dark: #1e429f;
+            --success: #059669;
+            --success-light: #d1fae5;
+            --warning: #f59e0b;
+            --g50: #f9fafb; --g100: #f3f4f6; --g200: #e5e7eb;
+            --g300: #d1d5db; --g400: #9ca3af; --g500: #6b7280;
+            --g600: #4b5563; --g700: #374151; --g800: #1f2937; --g900: #111827;
+            --r: 10px;
+            /* Driver-focused: larger touch targets */
+            --touch-min: 48px;
+        }
+        body { 
+            font-family: 'DM Sans', sans-serif; 
+            margin: 0; 
+            padding: 0; 
+            background: var(--g100);
+            color: var(--g800); 
+            min-height: 100vh;
+            /* Prevent pull-to-refresh interfering with scroll */
+            overscroll-behavior: contain;
+        }
+
+        /* ============================================================
+           HEADER - Compact, essential info only
+           ============================================================ */
+        .header {
+            background: var(--g900);
+            color: white;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .header h1 { margin: 0; font-size: 1rem; font-weight: 700; }
+        .header-actions { display: flex; gap: 8px; }
+        .header-btn {
+            background: rgba(255,255,255,0.15);
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* ============================================================
+           STICKY SEARCH BAR - Fixed at top while scrolling
+           Driver-focused: Large input, scan button, always accessible
+           ============================================================ */
+        .search-container {
+            position: sticky;
+            top: 52px; /* Below header */
+            z-index: 90;
+            background: var(--g100);
+            padding: 12px 16px;
+            /* Subtle shadow to show it's floating */
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .search-bar {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+        .search-input-wrapper {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            background: white;
+            border: 2px solid var(--g300);
+            border-radius: var(--r);
+            transition: border-color 0.15s;
+        }
+        .search-input-wrapper:focus-within {
+            border-color: var(--primary);
+        }
+        .search-input-wrapper input {
+            flex: 1;
+            border: none;
+            padding: 14px 16px;
+            font-size: 1rem;
+            font-family: inherit;
+            background: transparent;
+            /* Driver-focused: larger text for readability */
+            font-weight: 500;
+        }
+        .search-input-wrapper input:focus { outline: none; }
+        .search-input-wrapper input::placeholder { color: var(--g400); }
+        
+        /* Scan button inside search bar - UI placeholder */
+        .scan-btn {
+            background: var(--g100);
+            border: none;
+            padding: 0 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-left: 1px solid var(--g200);
+            color: var(--g600);
+            font-size: 1.25rem;
+            /* Min touch target */
+            min-width: var(--touch-min);
+        }
+        .scan-btn:active { background: var(--g200); }
+        
+        /* Brand filter dropdown */
+        .brand-filter {
+            background: white;
+            border: 2px solid var(--g300);
+            border-radius: var(--r);
+            padding: 0 12px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            font-family: inherit;
+            color: var(--g700);
+            min-width: 90px;
+            cursor: pointer;
+        }
+        .brand-filter:focus { outline: none; border-color: var(--primary); }
+
+        /* ============================================================
+           STATS BAR - Quick glance info
+           ============================================================ */
+        .stats-bar {
+            display: flex;
+            gap: 12px;
+            padding: 8px 16px;
+            background: white;
+            margin: 0 16px 12px;
+            border-radius: var(--r);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .stat { text-align: center; }
+        .stat-value { font-size: 1.125rem; font-weight: 700; color: var(--primary); }
+        .stat-label { font-size: 0.6875rem; color: var(--g500); text-transform: uppercase; letter-spacing: 0.03em; }
+
+        /* ============================================================
+           PRODUCT GRID - Optimized for scanning and quick selection
+           ============================================================ */
+        .container { padding: 0 16px 100px; } /* Bottom padding for floating cart */
+        
+        .product-grid {
+            display: grid;
+            /* Mobile: 2 columns for thumb reach */
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        @media (min-width: 480px) {
+            .product-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (min-width: 768px) {
+            .product-grid { grid-template-columns: repeat(4, 1fr); }
+        }
+
+        /* ============================================================
+           PRODUCT CARD - Driver-focused redesign
+           Priority: Pack size visible, large qty buttons
+           ============================================================ */
+        .product-card {
+            background: white;
+            border: 2px solid var(--g200);
+            border-radius: var(--r);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.1s;
+        }
+        .product-card:active { transform: scale(0.98); }
+        .product-card.in-cart { 
+            border-color: var(--success); 
+            background: linear-gradient(135deg, var(--success-light) 0%, white 100%);
+        }
+        .product-card.brand-costena {
+            border-left: 5px solid var(--brand-costena);
+        }
+        .product-card.brand-jumex {
+            border-left: 5px solid var(--brand-jumex);
+        }
+        .product-card.brand-kerns {
+            border-left: 5px solid var(--brand-kerns);
+        }
+        .product-card.brand-costena.in-cart {
+            border-left: 5px solid var(--brand-costena);
+        }
+        .product-card.brand-jumex.in-cart {
+            border-left: 5px solid var(--brand-jumex);
+        }
+        .product-card.brand-kerns.in-cart {
+            border-left: 5px solid var(--brand-kerns);
+        }
+        
+        /* SKU - Small, reference only */
+        .product-sku { 
+            font-size: 0.6875rem; 
+            color: var(--g400); 
+            font-weight: 600;
+            font-family: monospace;
+            margin-bottom: 4px;
+        }
+        
+        /* Product name - Readable but compact */
+        .product-name { 
+            font-weight: 600; 
+            font-size: 0.8125rem; 
+            line-height: 1.25;
+            margin-bottom: 6px;
+            /* Limit to 2 lines */
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        /* PACK SIZE - PROMINENT (Driver-focused: most important info) */
+        .product-pack {
+            background: var(--g900);
+            color: white;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 8px;
+            /* High contrast for poor lighting */
+            letter-spacing: 0.02em;
+        }
+        
+        /* Brand - De-emphasized */
+        .product-brand {
+            font-size: 0.6875rem;
+            color: var(--g500);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+        
+        /* Price */
+        .product-price { 
+            font-weight: 800; 
+            color: var(--primary); 
+            font-size: 1.125rem;
+            margin-bottom: 10px;
+        }
+        
+        /* ============================================================
+           QUANTITY SELECTOR - Large touch targets, one-thumb friendly
+           Driver-focused: Minimum 48px touch targets
+           ============================================================ */
+        .product-qty {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            margin-top: auto;
+            padding-top: 10px;
+            border-top: 1px solid var(--g100);
+        }
+        .qty-btn {
+            /* Large touch target - critical for drivers */
+            width: var(--touch-min);
+            height: var(--touch-min);
+            border: 2px solid var(--g300);
+            background: white;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--g700);
+            transition: all 0.1s;
+            /* Prevent text selection on rapid taps */
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .qty-btn:active { 
+            transform: scale(0.9); 
+            background: var(--g100);
+        }
+        .qty-btn.add {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+        }
+        .qty-btn.add:active { background: var(--primary-dark); }
+        
+        /* Quantity display - Large and clear */
+        .qty-display { 
+            min-width: 36px; 
+            text-align: center; 
+            font-weight: 800; 
+            font-size: 1.25rem;
+            color: var(--g900);
+        }
+        .qty-display.has-qty { color: var(--success); }
+
+        /* ============================================================
+           FLOATING MINI CART - Always visible, quick access
+           Driver-focused: Instant feedback, doesn't block content
+           ============================================================ */
+        .mini-cart {
+            position: fixed;
+            bottom: 20px;
+            right: 16px;
+            background: var(--g900);
+            color: white;
+            border-radius: 16px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+            cursor: pointer;
+            z-index: 80;
+            transition: all 0.2s;
+            /* Min touch target */
+            min-height: var(--touch-min);
+        }
+        .mini-cart:active { transform: scale(0.95); }
+        .mini-cart.empty { 
+            background: var(--g600);
+            opacity: 0.7;
+        }
+        .mini-cart.has-items {
+            background: var(--success);
+            animation: pulse 0.3s ease;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .mini-cart-icon {
+            font-size: 1.25rem;
+        }
+        .mini-cart-info {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.2;
+        }
+        .mini-cart-cases {
+            font-weight: 700;
+            font-size: 0.9375rem;
+        }
+        .mini-cart-total {
+            font-size: 0.8125rem;
+            opacity: 0.9;
+        }
+        .mini-cart-arrow {
+            font-size: 1.25rem;
+            opacity: 0.7;
+        }
+
+        /* ============================================================
+           TABS - For Cart view
+           ============================================================ */
+        .tabs {
+            display: none; /* Hidden on catalog view */
+            gap: 4px;
+            background: white;
+            padding: 4px;
+            border-radius: 12px;
+            margin: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .tabs.visible { display: flex; }
+        .tab {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            color: var(--g500);
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .tab.active { background: var(--primary); color: white; }
+
+        /* ============================================================
+           CART VIEW
+           ============================================================ */
+        .cart-section { display: none; padding: 16px; }
+        .cart-section.active { display: block; }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+        .card-title { font-size: 1rem; font-weight: 700; margin: 0 0 16px; }
+        
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 0;
+            border-bottom: 1px solid var(--g100);
+            gap: 12px;
+        }
+        .cart-item:last-child { border-bottom: none; }
+        .cart-item-name { font-weight: 600; font-size: 0.9375rem; }
+        .cart-item-meta { font-size: 0.75rem; color: var(--g500); margin-top: 2px; }
+        .cart-item-total { font-weight: 700; font-size: 1.125rem; white-space: nowrap; }
+        
+        /* Cart quantity controls */
+        .cart-item-qty {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .cart-qty-btn {
+            width: 32px;
+            height: 32px;
+            border: 1px solid var(--g300);
+            background: white;
+            border-radius: 6px;
+            font-size: 1.125rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .cart-qty-btn:active { background: var(--g100); }
+        .cart-qty-display {
+            min-width: 28px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 1rem;
+        }
+        
+        /* Delete button */
+        .cart-delete-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: #fee2e2;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.1s;
+        }
+        .cart-delete-btn:active { background: #fecaca; transform: scale(0.95); }
+        
+        /* Clear cart button */
+        .clear-cart-btn {
+            background: transparent;
+            border: 2px solid #ef4444;
+            color: #ef4444;
+            padding: 10px 16px;
+            border-radius: var(--r);
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: none;
+            width: 100%;
+            margin-bottom: 12px;
+        }
+        .clear-cart-btn:active { background: #fef2f2; }
+        
+        .cart-summary {
+            background: var(--g50);
+            border-radius: var(--r);
+            padding: 16px;
+            margin-top: 16px;
+        }
+        .cart-total {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 700;
+            font-size: 1.25rem;
+        }
+        
+        .btn {
+            padding: 14px 20px;
+            border: none;
+            border-radius: var(--r);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-family: inherit;
+            width: 100%;
+            min-height: var(--touch-min);
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:disabled { background: var(--g300); cursor: not-allowed; }
+        .btn-secondary { background: white; color: var(--g700); border: 2px solid var(--g300); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:disabled { background: var(--g300); }
+
+        /* ============================================================
+           PO SECTION (Keep existing styles)
+           ============================================================ */
+        .po-section { display: none; padding: 16px; }
+        .po-section.active { display: block; }
+        
+        .po-preview {
+            background: white;
+            border: 2px solid var(--g200);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+        .po-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid var(--g200);
+        }
+        .po-title { font-size: 1.25rem; font-weight: 700; margin: 0 0 4px; }
+        .po-number { font-size: 0.875rem; color: var(--g500); }
+        .po-date { text-align: right; font-size: 0.875rem; color: var(--g600); }
+        .po-parties { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 20px; }
+        @media (min-width: 480px) { .po-parties { grid-template-columns: 1fr 1fr; } }
+        .po-party h4 { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--g400); margin: 0 0 6px; }
+        .po-party p { margin: 3px 0; font-size: 0.875rem; }
+        
+        .po-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 0.8125rem; }
+        .po-table th { background: var(--g100); padding: 10px 8px; text-align: left; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; }
+        .po-table td { padding: 10px 8px; border-bottom: 1px solid var(--g100); }
+        .po-table .text-right { text-align: right; }
+        
+        .po-totals { display: flex; justify-content: flex-end; }
+        .po-totals-table { width: 100%; max-width: 250px; }
+        .po-totals-table td { padding: 6px 0; font-size: 0.9375rem; }
+        .po-totals-table td:last-child { text-align: right; font-weight: 600; }
+        .po-totals-table .grand-total td { font-size: 1.125rem; font-weight: 700; padding-top: 10px; border-top: 2px solid var(--g300); }
+        
+        .signature-section { margin-top: 20px; padding-top: 20px; border-top: 2px solid var(--g200); }
+        .signature-section h3 { font-size: 0.9375rem; font-weight: 700; margin: 0 0 6px; }
+        .signature-section p { font-size: 0.8125rem; color: var(--g500); margin: 0 0 10px; }
+        .sig-wrap { position: relative; border: 2px dashed var(--g300); border-radius: var(--r); background: var(--g50); touch-action: none; }
+        .sig-wrap.signed { border-style: solid; border-color: var(--success); }
+        #signature-pad { display: block; width: 100%; height: 150px; }
+        .sig-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: var(--g400); pointer-events: none; }
+        .sig-wrap.signed .sig-hint { display: none; }
+        .sig-actions { display: flex; gap: 8px; margin-top: 10px; }
+        .sig-actions .btn { width: auto; padding: 10px 16px; font-size: 0.875rem; }
+
+        .customer-search { position: relative; margin-top: 8px; }
+        .customer-search input { width: 100%; padding: 12px; border: 2px solid var(--g200); border-radius: var(--r); font-size: 0.9375rem; font-family: inherit; }
+        .customer-search input:focus { outline: none; border-color: var(--primary); }
+        .customer-results { position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid var(--g200); border-radius: var(--r); box-shadow: 0 10px 25px rgba(0,0,0,0.15); max-height: 200px; overflow-y: auto; z-index: 20; display: none; }
+        .customer-results.active { display: block; }
+        .customer-result { padding: 12px; cursor: pointer; border-bottom: 1px solid var(--g100); }
+        .customer-result:hover { background: var(--g50); }
+        .customer-result-name { font-weight: 600; }
+        .customer-result-details { font-size: 0.75rem; color: var(--g500); margin-top: 2px; }
+        .new-customer-btn { padding: 12px; background: var(--primary); color: white; font-weight: 600; cursor: pointer; text-align: center; }
+        #selected-customer { margin-top: 10px; padding: 10px; background: var(--success-light); border-radius: var(--r); }
+        #selected-customer p { margin: 3px 0; font-size: 0.875rem; }
+
+        /* ============================================================
+           OTHER SECTIONS
+           ============================================================ */
+        .other-section { display: none; padding: 16px; }
+        .other-section.active { display: block; }
+        
+        .customer-list, .po-list { display: flex; flex-direction: column; gap: 8px; }
+        .customer-card, .po-card { display: flex; justify-content: space-between; align-items: center; padding: 14px; background: white; border: 1px solid var(--g200); border-radius: var(--r); }
+        .po-card { cursor: pointer; }
+        .customer-info h3, .po-info h3 { margin: 0 0 4px; font-size: 0.9375rem; font-weight: 600; }
+        .customer-info p, .po-info p { margin: 0; font-size: 0.8125rem; color: var(--g500); }
+        .customer-id { font-size: 0.6875rem; color: var(--g400); font-family: monospace; }
+        .po-amount { font-size: 1rem; font-weight: 700; }
+        .po-status { display: inline-block; padding: 4px 8px; border-radius: 12px; font-size: 0.6875rem; font-weight: 600; background: var(--success-light); color: var(--success); }
+        
+        .empty-state { text-align: center; padding: 40px 20px; color: var(--g500); }
+        
+        .success-screen { text-align: center; padding: 40px 20px; }
+        .success-icon { width: 70px; height: 70px; background: var(--success-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 36px; }
+        .success-screen h2 { margin: 0 0 8px; font-size: 1.375rem; }
+        .success-screen p { color: var(--g500); margin: 0 0 20px; font-size: 0.9375rem; }
+
+        /* Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; opacity: 0; visibility: hidden; transition: all 0.2s; }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal { background: white; border-radius: 16px; width: 100%; max-width: 400px; max-height: 85vh; overflow-y: auto; }
+        .modal-header { padding: 16px; border-bottom: 1px solid var(--g200); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+        .modal-close { width: 36px; height: 36px; border: none; background: var(--g100); border-radius: 8px; cursor: pointer; font-size: 1.25rem; }
+        .modal-body { padding: 16px; }
+        .modal-footer { padding: 16px; border-top: 1px solid var(--g200); display: flex; gap: 8px; }
+        .modal-footer .btn { flex: 1; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 0.8125rem; font-weight: 600; margin-bottom: 6px; }
+        .form-group input, .form-group textarea { width: 100%; padding: 12px; border: 2px solid var(--g200); border-radius: var(--r); font-size: 0.9375rem; font-family: inherit; }
+        .form-group input:focus, .form-group textarea:focus { outline: none; border-color: var(--primary); }
+
+        /* ============================================================
+           SEARCH RESULTS FEEDBACK
+           ============================================================ */
+        .search-feedback {
+            padding: 8px 16px;
+            font-size: 0.8125rem;
+            color: var(--g500);
+        }
+        .search-feedback strong { color: var(--g800); }
+        
+        /* No results state */
+        
+        /* Size selector for grouped products */
+        .size-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 8px 0;
+        }
+        .size-btn {
+            padding: 8px 12px;
+            border: 2px solid var(--g300);
+            border-radius: 8px;
+            background: white;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+            min-width: 70px;
+            text-align: center;
+        }
+        .size-btn:active {
+            transform: scale(0.95);
+        }
+        .size-btn.selected {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .size-btn.has-qty {
+            background: var(--success-light);
+            border-color: var(--success);
+            color: #065f46;
+        }
+        .size-btn.has-qty::after {
+            content: ' ✓';
+        }
+        .product-card.multi-size .product-footer {
+            margin-top: auto;
+            padding-top: 8px;
+            border-top: 1px solid var(--g200);
+        }
+        .variant-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .variant-sku {
+            font-size: 0.6875rem;
+            color: var(--g400);
+            font-family: monospace;
+        }
+        
+        .no-results {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--g500);
+        }
+        
+        .load-more-btn {
+            width: 100%;
+            padding: 16px;
+            background: white;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            border-radius: var(--r);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .load-more-btn:active {
+            background: var(--primary);
+            color: white;
+        }
+        .no-results-icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.5; }
+        .no-results p { margin: 0; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+</head>
+<body>
+    <!-- ============================================================
+         HEADER - Minimal, always accessible
+         ============================================================ -->
+    <div class="header">
+        <h1>🚚 DSD Orders</h1>
+        <div class="header-actions">
+            <button class="header-btn" onclick="showSection('customers')">👥</button>
+            <button class="header-btn" onclick="showSection('history')">📋</button>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         CATALOG SECTION
+         ============================================================ -->
+    <div id="catalog-section" class="section active">
+        <!-- STICKY SEARCH BAR -->
+        <div class="search-container">
+            <div style="background:#1e40af;color:white;padding:10px 16px;font-size:0.875rem;text-align:center;font-weight:600;">
+                📦 All orders are in CASES
+            </div>
+            <div class="search-bar">
+                <div class="search-input-wrapper">
+                    <input type="text" 
+                           id="search-input" 
+                           placeholder="Search SKU, name, or type..." 
+                           oninput="handleSearch()"
+                           autocomplete="off"
+                           autocorrect="off"
+                           autocapitalize="off"
+                           spellcheck="false">
+                    <!-- Barcode scan button - UI only for now -->
+                    <button class="scan-btn" onclick="handleScanClick()" title="Scan barcode">
+                        📷
+                    </button>
+                </div>
+                <select id="brand-filter" class="brand-filter" onchange="handleSearch()">
+                    <option value="">All</option>
+                    <option value="La Costeña">LC</option>
+                    <option value="Jumex">JMX</option>
+                    <option value="Kern's">KRN</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- STATS BAR -->
+        <div class="stats-bar">
+            <div class="stat">
+                <div class="stat-value" id="showing-count">225</div>
+                <div class="stat-label">Cards</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="total-products">225</div>
+                <div class="stat-label">Products</div>
+            </div>
+        </div>
+
+        <!-- PRODUCT GRID -->
+        <div class="container">
+            <div id="product-grid" class="product-grid"></div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         CART SECTION
+         ============================================================ -->
+    <div id="cart-section" class="cart-section">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+            <button onclick="showSection('catalog')" style="background:white;border:1px solid var(--g200);border-radius:8px;font-size:1.75rem;cursor:pointer;padding:8px 14px;color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,0.1);">←</button>
+            <h2 style="margin:0;font-size:1.25rem;color:white;">🛒 Cart</h2>
+            <span id="cart-item-count" style="font-size:0.875rem;color:rgba(255,255,255,0.7);margin-left:auto;"></span>
+        </div>
+        <div class="card">
+            <button class="clear-cart-btn" id="clear-cart-btn" onclick="clearCart()">🗑 Clear Entire Cart</button>
+            <div id="cart-items"><div class="empty-state"><p>Your cart is empty</p></div></div>
+            <div id="cart-summary" class="cart-summary" style="display:none">
+                <div class="cart-total"><span>Subtotal:</span><span id="cart-total-amount">$0.00</span></div>
+            </div>
+        </div>
+        <button class="btn btn-primary" onclick="proceedToPO()" id="proceed-btn" style="width:100%;margin-top:16px;" disabled>Proceed to PO →</button>
+    </div>
+
+    <!-- ============================================================
+         FLOATING MINI CART
+         Driver-focused: Always visible, instant feedback
+         ============================================================ -->
+    <div class="mini-cart empty" id="mini-cart" onclick="showSection('cart')">
+        <span class="mini-cart-icon">🛒</span>
+        <div class="mini-cart-info">
+            <span class="mini-cart-cases" id="mini-cart-cases">0 cases</span>
+            <span class="mini-cart-total" id="mini-cart-total">$0.00</span>
+        </div>
+        <span class="mini-cart-arrow">›</span>
+    </div>
+
+    <!-- ============================================================
+         PO SECTION
+         ============================================================ -->
+    <div id="po-section" class="po-section">
+        <div class="po-preview">
+            <div class="po-header">
+                <div><h2 class="po-title">Purchase Order</h2><div class="po-number" id="po-number">PO-000001</div></div>
+                <div class="po-date" id="po-date"></div>
+            </div>
+            <div class="po-parties">
+                <div class="po-party"><h4>Vendor</h4><p><strong>DSD Distribution</strong></p><p>Laredo, TX</p></div>
+                <div class="po-party"><h4>Customer</h4>
+                    <div class="customer-search">
+                        <input type="text" id="customer-search-input" placeholder="Search or add customer..." oninput="searchCustomers()" onfocus="showCustomerResults()">
+                        <div id="customer-results" class="customer-results"></div>
+                    </div>
+                    <div id="selected-customer" style="display:none"></div>
+                </div>
+            </div>
+            <table class="po-table">
+                <thead><tr><th>SKU</th><th>Item</th><th class="text-right">Qty</th><th class="text-right">Total</th></tr></thead>
+                <tbody id="po-items"></tbody>
+            </table>
+            <div class="po-totals">
+                <table class="po-totals-table">
+                    <tr><td>Subtotal:</td><td id="po-subtotal">$0.00</td></tr>
+                    <tr><td>Tax (8.25%):</td><td id="po-tax">$0.00</td></tr>
+                    <tr class="grand-total"><td>Total:</td><td id="po-total">$0.00</td></tr>
+                </table>
+            </div>
+            <div class="signature-section">
+                <h3>Customer Signature</h3>
+                <p>By signing, customer acknowledges receipt.</p>
+                <div class="sig-wrap" id="sig-container"><canvas id="signature-pad"></canvas><span class="sig-hint">✍️ Sign here</span></div>
+                <div class="sig-actions"><button class="btn btn-secondary" onclick="clearSignature()">Clear</button></div>
+            </div>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button class="btn btn-secondary" onclick="backToCatalog()" style="flex: 0 0 auto; width: auto; padding: 14px 20px;">← Back</button>
+            <button class="btn btn-success" onclick="submitPO()" id="submit-po-btn" disabled>✓ Complete PO</button>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         SUCCESS SECTION
+         ============================================================ -->
+    <div id="success-section" class="other-section">
+        <div class="card">
+            <div class="success-screen">
+                <div class="success-icon">✓</div>
+                <h2>PO Completed!</h2>
+                <p id="success-message">Purchase Order saved.</p>
+                <button class="btn btn-primary" onclick="startNewOrder()">Start New Order</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         CUSTOMERS SECTION
+         ============================================================ -->
+    <div id="customers-section" class="other-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <h2 style="margin:0;font-size:1.25rem;">Customers</h2>
+            <button class="btn btn-primary" style="width:auto;padding:10px 16px;font-size:0.875rem;" onclick="openNewCustomerModal()">+ Add</button>
+        </div>
+        <div style="margin-bottom:12px;">
+            <input type="text" id="customer-list-search" placeholder="Search customers..." oninput="filterCustomerList()" style="width:100%;padding:12px;border:2px solid var(--g200);border-radius:var(--r);font-size:0.9375rem;">
+        </div>
+        <div id="customer-list" class="customer-list"></div>
+        <button class="btn btn-secondary" style="margin-top:16px;" onclick="showSection('catalog')">← Back to Catalog</button>
+    </div>
+
+    <!-- ============================================================
+         HISTORY SECTION
+         ============================================================ -->
+    <div id="history-section" class="other-section">
+        <h2 style="margin:0 0 16px;font-size:1.25rem;">PO History</h2>
+        <div id="po-list" class="po-list"></div>
+        <button class="btn btn-secondary" style="margin-top:16px;" onclick="showSection('catalog')">← Back to Catalog</button>
+    </div>
+
+    <!-- ============================================================
+         NEW CUSTOMER MODAL
+         ============================================================ -->
+    <div id="new-customer-modal" class="modal-overlay" onclick="closeModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header"><h2>Add Customer</h2><button class="modal-close" onclick="closeNewCustomerModal()">×</button></div>
+            <div class="modal-body">
+                <div class="form-group"><label>Store Name *</label><input type="text" id="new-store-name"></div>
+                <div class="form-group"><label>Contact Name</label><input type="text" id="new-contact-name"></div>
+                <div class="form-group"><label>Email *</label><input type="email" id="new-email"></div>
+                <div class="form-group"><label>Phone</label><input type="tel" id="new-phone"></div>
+                <div class="form-group"><label>Address</label><textarea id="new-address" rows="2"></textarea></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeNewCustomerModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveNewCustomer()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+const PRODUCT_GROUPS = [{"id": "80097", "baseName": "JM AGUA 24/11.3oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "80097", "label": "FRESA", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "JM AGUA FRESA 24/11.3oz"}, {"sku": "80098", "label": "JAMAICA", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "JM AGUA JAMCA 24/11.3oz"}, {"sku": "80096", "label": "LIMON", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "JM AGUA LIMON 24/11.3oz"}, {"sku": "80094", "label": "MANGO", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "JM AGUA MANGO 24/11.3oz"}]}, {"id": "6141", "baseName": "JM MINI 5/8pk/8oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "6141", "label": "GUAVA", "pkgSize": "5/8pk/8oz", "price": 15.9, "name": "JM MINI GUAVA"}, {"sku": "6140", "label": "MANGO", "pkgSize": "5/8pk/8oz", "price": 15.9, "name": "JM MINI MANGO"}, {"sku": "6143", "label": "PEACH", "pkgSize": "5/8pk/8oz", "price": 15.9, "name": "JM MINI PEACH"}, {"sku": "6142", "label": "STRW-BAN", "pkgSize": "5/8pk/8oz", "price": 15.9, "name": "JM MINI STBAN"}]}, {"id": "6390", "baseName": "JM NCTR GLS 12/13.9oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "6390", "label": "GUAVA", "pkgSize": "12/13.9oz", "price": 13.92, "name": "JM NCTR GLS GUAVA 12/13.9oz"}, {"sku": "6350", "label": "MANGO", "pkgSize": "12/13.9oz", "price": 13.92, "name": "JM NCTR GLS MANGO 12/13.9oz"}, {"sku": "6399", "label": "PEACH", "pkgSize": "12/13.9oz", "price": 13.92, "name": "JM NCTR GLS PEACH 12/13.9oz"}]}, {"id": "2041", "baseName": "JM XOT 12/12oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "2041", "label": "MANGO", "pkgSize": "12/12oz", "price": 23.76, "name": "JM XOT MNG"}, {"sku": "2042", "label": "FRT PNCH", "pkgSize": "12/12oz", "price": 23.76, "name": "JM XOT FRT PNCH"}, {"sku": "2040", "label": "TNG", "pkgSize": "12/12oz", "price": 23.76, "name": "JM XOT TNG"}]}, {"id": "66860", "baseName": "Jumex Can-Bottle 12/15.5oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "66860", "label": "COCO-PINE", "pkgSize": "12/15.5 oz.", "price": 12.84, "name": "Jumex Can-Bottle Coconut-Pineapple"}, {"sku": "66850", "label": "GUAVA", "pkgSize": "12/15.5 oz.", "price": 12.84, "name": "Jumex Can-Bottle Guava"}, {"sku": "66830", "label": "MANGO", "pkgSize": "12/15.5 oz.", "price": 12.84, "name": "Jumex Can-Bottle Mango"}, {"sku": "66810", "label": "PEACH", "pkgSize": "12/15.5 oz.", "price": 12.84, "name": "Jumex Can-Bottle Peach"}, {"sku": "66820", "label": "STRW-BAN", "pkgSize": "12/15.5 oz.", "price": 12.84, "name": "Jumex Can-Bottle Strawberry Banana"}, {"sku": "66870", "label": "TROPICAL", "pkgSize": "12/15.5 oz.", "price": 12.84, "name": "Jumex Can-Bottle Tropical Pack"}]}, {"id": "6360", "baseName": "Jumex Coconut-Pineapple", "brand": "Jumex", "variantType": "size", "variants": [{"sku": "6360", "label": "12/32.4 oz", "pkgSize": "12/32.4 oz", "price": 15.84, "name": "Jumex Coconut-Pineapple"}, {"sku": "2260", "label": "24/11.3 oz.", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Coconut-Pineapple"}]}, {"id": "2109", "baseName": "Jumex Fridge 12/11.3oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "2109", "label": "GUA/STRBAN", "pkgSize": "12/11.3", "price": 7.08, "name": "Jumex Guava/Strawberry-Banana"}, {"sku": "2108", "label": "MNG/PCH", "pkgSize": "12/11.3", "price": 7.08, "name": "Jumex Mango/Peach"}]}, {"id": "82191", "baseName": "Jumex KIDS 11/4pk/4.22oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "82191", "label": "MANGO", "pkgSize": "11/4pk/4.22oz", "price": 11.55, "name": "Jumex KIDS MANGO"}, {"sku": "82193", "label": "PEACH", "pkgSize": "11/4pk/4.22oz", "price": 11.55, "name": "Jumex KIDS PEACH"}, {"sku": "82192", "label": "STRW-BAN", "pkgSize": "11/4pk/4.22oz", "price": 11.55, "name": "Jumex KIDS STBAN"}]}, {"id": "5173", "baseName": "Jumex Mini 8/3pk/6.76oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "5173", "label": "APPLE", "pkgSize": "8/3pk/6.76 oz.", "price": 8.64, "name": "Jumex Mini Apple"}, {"sku": "5163", "label": "GUAVA", "pkgSize": "8/3pk/6.76 oz.", "price": 8.64, "name": "Jumex Mini Guava"}, {"sku": "5183", "label": "MANGO", "pkgSize": "8/3pk/6.76 oz.", "price": 8.64, "name": "Jumex Mini Mango"}, {"sku": "5193", "label": "PEACH", "pkgSize": "8/3pk/6.76 oz.", "price": 8.64, "name": "Jumex Mini Peach"}, {"sku": "5313", "label": "STRW-BAN", "pkgSize": "8/3pk/6.76 oz.", "price": 8.64, "name": "Jumex Mini Strawberry-Banana"}]}, {"id": "2170", "baseName": "Jumex Nectar 24/11.3oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "2170", "label": "APPLE", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Apple Nectar"}, {"sku": "2150", "label": "APRICOT", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Apricot Nectar"}, {"sku": "2160", "label": "GUAVA", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Guava Nectar"}, {"sku": "2240", "label": "GUANABANA", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Guanabana Nectar"}, {"sku": "2180", "label": "MANGO", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Mango Nectar"}, {"sku": "2190", "label": "PEACH", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Peach Nectar"}, {"sku": "2200", "label": "PEAR", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Pear Nectar"}, {"sku": "2130", "label": "PINEAPPLE", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Pinapple Nectar"}, {"sku": "2230", "label": "STRAWBERRY", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Strawberry Nectar"}, {"sku": "2310", "label": "STRW-BAN", "pkgSize": "24/11.3 oz.", "price": 15.36, "name": "Jumex Strawberry-Banana Nectar"}]}, {"id": "21606", "baseName": "Jumex Nectar 4/6pk/11.3oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "21606", "label": "GUAVA", "pkgSize": "4/6pk/11.3 oz.", "price": 14.64, "name": "Jumex Guava Nectar"}, {"sku": "21806", "label": "MANGO", "pkgSize": "4/6pk/11.3 oz.", "price": 14.64, "name": "Jumex Mango Nectar"}, {"sku": "21906", "label": "PEACH", "pkgSize": "4/6pk/11.3 oz.", "price": 14.64, "name": "Jumex Peach Nectar"}, {"sku": "23106", "label": "STRW-BAN", "pkgSize": "4/6pk/11.3 oz.", "price": 14.64, "name": "Jumex Strawb./Banana Nectar"}]}, {"id": "6170", "baseName": "Jumex Prism 12/32.4oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "6170", "label": "APPLE", "pkgSize": "12/32.4 oz", "price": 15.84, "name": "Jumex Apple Prism"}, {"sku": "6160", "label": "GUAVA", "pkgSize": "12/32.4 oz", "price": 15.84, "name": "Jumex Guava Prism"}, {"sku": "6180", "label": "MANGO", "pkgSize": "12/32.4 oz", "price": 15.84, "name": "Jumex Mango Prism"}, {"sku": "6190", "label": "PEACH", "pkgSize": "12/32.4 oz", "price": 15.84, "name": "Jumex Peach Prism"}, {"sku": "6330", "label": "PINEAPPLE", "pkgSize": "12/32.4 oz", "price": 15.84, "name": "Jumex Pineapple Prism"}, {"sku": "6230", "label": "STRAWBERRY", "pkgSize": "12/32.4 oz", "price": 15.84, "name": "Jumex Strawberry Prism"}, {"sku": "6310", "label": "STRW-BAN", "pkgSize": "12/32.4 oz", "price": 15.84, "name": "Jumex Strwaberry/Banana Prism"}]}, {"id": "6580", "baseName": "Jumex Tetra 8/64oz", "brand": "Jumex", "variantType": "flavor", "variants": [{"sku": "6580", "label": "GUAVA", "pkgSize": "8/64 oz.", "price": 18.96, "name": "Jumex Guava Tetra"}, {"sku": "6550", "label": "MANGO", "pkgSize": "8/64 oz.", "price": 18.96, "name": "Jumex Mango Tetra"}, {"sku": "6570", "label": "PEACH", "pkgSize": "8/64 oz.", "price": 18.96, "name": "Jumex Peach Tetra"}, {"sku": "6585", "label": "PINEAPPLE", "pkgSize": "8/64 oz.", "price": 18.96, "name": "Jumex Pineapple Tetra"}, {"sku": "6560", "label": "STRW-BAN", "pkgSize": "8/64 oz.", "price": 18.96, "name": "Jumex Straw/Banana Tetra"}]}, {"id": "88890345070", "baseName": "Kern's 1LT 12/32.4oz", "brand": "Kern's", "variantType": "flavor", "variants": [{"sku": "88890345070", "label": "GUAVA", "pkgSize": "12/32.4 oz", "price": 15.12, "name": "KN 1LT. GUAVA"}, {"sku": "88890345071", "label": "MANGO", "pkgSize": "12/32.4 oz", "price": 15.12, "name": "KN 1LT. MANGO"}, {"sku": "88890300010", "label": "PEACH", "pkgSize": "12/32.4 oz", "price": 15.12, "name": "KN 1LT. PEACH"}, {"sku": "88890300011", "label": "PINEAPPLE", "pkgSize": "12/32.4 oz", "price": 15.12, "name": "KN 1LT. PINPL"}, {"sku": "88890345072", "label": "STRW-BAN", "pkgSize": "12/32.4 oz", "price": 15.12, "name": "KN 1LT. STBAN"}, {"sku": "88890300009", "label": "PEAR", "pkgSize": "12/33.8 oz", "price": 15.12, "name": "KN 1LT. PEAR"}]}, {"id": "88890334630", "baseName": "Kern's 64oz 8/64oz", "brand": "Kern's", "variantType": "flavor", "variants": [{"sku": "88890334630", "label": "APRICOT", "pkgSize": "8/64oz", "price": 17.04, "name": "KN 64OZ APRCT"}, {"sku": "88890334568", "label": "MANGO", "pkgSize": "8/64oz", "price": 17.04, "name": "KN 64OZ MANGO"}, {"sku": "88890334268", "label": "PEACH", "pkgSize": "8/64oz", "price": 17.04, "name": "KN 64OZ PEACH"}]}, {"id": "88890334282", "baseName": "Kern's Can-Bottle 12/15.5oz", "brand": "Kern's", "variantType": "flavor", "variants": [{"sku": "88890334282", "label": "GUAVA", "pkgSize": " 12/15.5oz", "price": 12.24, "name": "KN CNBTL GUAVA"}, {"sku": "88890334280", "label": "MANGO", "pkgSize": " 12/15.5oz", "price": 12.24, "name": "KN CNBTL MANGO"}, {"sku": "88890334278", "label": "PEACH", "pkgSize": " 12/15.5oz", "price": 12.24, "name": "KN CNBTL PEACH"}, {"sku": "88890334284", "label": "STRW-BAN", "pkgSize": " 12/15.5oz", "price": 12.24, "name": "KN CNBTL STBAN"}]}, {"id": "88890301028", "baseName": "Kern's Fridge 12/11.5oz", "brand": "Kern's", "variantType": "flavor", "variants": [{"sku": "88890301028", "label": "MNG/PCH", "pkgSize": "12/11.5oz", "price": 6.24, "name": "KN FRDG MN/PC"}, {"sku": "88890301031", "label": "STRBAN/GUA", "pkgSize": "12/11.5oz", "price": 6.24, "name": "KN FRDG SB/GV"}]}, {"id": "88890320102", "baseName": "Kern's Nectar 24/11.3oz", "brand": "Kern's", "variantType": "flavor", "variants": [{"sku": "88890320102", "label": "APRICOT", "pkgSize": "24/11.3oz", "price": 13.68, "name": "KN NCTR APRCT"}, {"sku": "88890320106", "label": "GUANABANA", "pkgSize": "24/11.3oz", "price": 13.68, "name": "KN NCTR GUANA"}, {"sku": "88890320109", "label": "PEAR", "pkgSize": "24/11.3oz", "price": 13.68, "name": "KN NCTR PEAR"}]}, {"id": "88890320112", "baseName": "Kern's Nectar 24/11.5oz", "brand": "Kern's", "variantType": "flavor", "variants": [{"sku": "88890320112", "label": "COCO-PINE", "pkgSize": "24/11.5oz", "price": 13.68, "name": "KN NCTR COPNP"}, {"sku": "88890320111", "label": "GUAVA", "pkgSize": "24/11.5oz", "price": 13.68, "name": "KN NCTR GUAVA"}, {"sku": "88890320110", "label": "MANGO", "pkgSize": "24/11.5oz", "price": 13.68, "name": "KN NCTR MANGO"}, {"sku": "88890320107", "label": "PEACH", "pkgSize": "24/11.5oz", "price": 13.68, "name": "KN NCTR PEACH"}, {"sku": "88890320118", "label": "STRW-BAN", "pkgSize": "24/11.5oz", "price": 13.68, "name": "KN NCTR STBAN"}, {"sku": "88890326028", "label": "TROPICAL", "pkgSize": "24/11.5oz", "price": 13.92, "name": "KN NCTR TROPI"}]}, {"id": "3400", "baseName": "LC Beans 12/14.1oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "3400", "label": "WHL BLACK", "pkgSize": "12/14.1 oz.", "price": 13.68, "name": "LC Whole Black Beans"}, {"sku": "3300", "label": "WHL PINTO", "pkgSize": "12/14.1 oz.", "price": 13.68, "name": "LC Whole Pinto Beans"}, {"sku": "3450", "label": "REF BLACK", "pkgSize": "12/14.1 oz.", "price": 16.2, "name": "LC Ref. Black Beans"}, {"sku": "3350", "label": "REF PINTO", "pkgSize": "12/14.1 oz.", "price": 16.2, "name": "LC Ref. Pinto Beans"}]}, {"id": "3200", "baseName": "LC Beans 12/20oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "3200", "label": "WHL BLACK", "pkgSize": "12/19.75 oz.", "price": 16.0, "name": "LC Whole Black Beans"}, {"sku": "3100", "label": "WHL PINTO", "pkgSize": "12/19.75 oz.", "price": 16.0, "name": "LC Whole Pinto Beans"}, {"sku": "3710", "label": "WHL JALAPE\u00d1O", "pkgSize": "12/19.75 oz.", "price": 18.36, "name": "LC Whole Pinto Beans with jalapeno"}, {"sku": "3250", "label": "REF BLACK", "pkgSize": "12/20.5 oz.", "price": 17.77, "name": "LC Ref. Black Beans"}, {"sku": "3150", "label": "REF PINTO", "pkgSize": "12/20.5 oz.", "price": 17.77, "name": "LC Ref. Pinto Beans"}, {"sku": "3263", "label": "CHARRO", "pkgSize": "12/20. oz.", "price": 21.48, "name": "LC Charro Beans (W/Bac/Chi/Gar)"}]}, {"id": "3500", "baseName": "LC Beans 12/29oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "3500", "label": "REF PINTO", "pkgSize": "12/28.9 oz.", "price": 29.04, "name": "LC Ref. Pinto Beans"}, {"sku": "3550", "label": "REF BLACK", "pkgSize": "12/28.9 oz.", "price": 29.04, "name": "LC Ref. Black Beans"}, {"sku": "3560", "label": "WHL PINTO", "pkgSize": "12/29 oz.", "price": 26.4, "name": "LC Whole Pinto Beans"}, {"sku": "3565", "label": "WHL BLACK", "pkgSize": "12/29 oz.", "price": 26.4, "name": "LC Whole Black Beans"}]}, {"id": "4294", "baseName": "LC Beans 8/16oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "4294", "label": "WHL BLACK", "pkgSize": "8/16.22 oz.", "price": 12.24, "name": "LC Whole Black Beans"}, {"sku": "4296", "label": "WHL PINTO", "pkgSize": "8/16.22 oz.", "price": 12.24, "name": "LC Whole Pinto Beans"}, {"sku": "4293", "label": "REF BLACK", "pkgSize": "8/15.6 oz.", "price": 12.24, "name": "LC Refried Black Beans"}, {"sku": "4292", "label": "REF PINTO", "pkgSize": "8/15.6 oz.", "price": 12.24, "name": "LC Refried Pinto Beans"}]}, {"id": "412", "baseName": "LC Chipotle Jalape\u00f1o", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "412", "label": "12/12 oz.", "pkgSize": "12/12 oz.", "price": 35.88, "name": "LC Chipotle Jalape\u00f1o"}, {"sku": "407", "label": "24/7 oz.", "pkgSize": "24/7 oz.", "price": 36.17, "name": "LC Chipotle Jalape\u00f1o"}]}, {"id": "12407", "baseName": "LC Chipotle Peppers", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "12407", "label": "12/7oz.", "pkgSize": "12/7oz.", "price": 19.08, "name": "LC Chipotle Peppers"}, {"sku": "203", "label": "6/#10", "pkgSize": "6/#10", "price": 69.48, "name": "LC Chipotle Peppers"}]}, {"id": "615", "baseName": "LC Diced Jalapeno", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "615", "label": "12/13.4 oz.", "pkgSize": "12/13.4 oz.", "price": 19.44, "name": "LC Diced Jalapeno"}, {"sku": "630", "label": "6/10", "pkgSize": "6/10", "price": 49.86, "name": "LC Diced Jalapeno"}]}, {"id": "430", "baseName": "LC ESQUITES", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "430", "label": "8/14.1 oz", "pkgSize": "8/14.1 oz", "price": 19.36, "name": "LC ESQUITES 8/14.1 oz"}]}, {"id": "146", "baseName": "LC Enchilada Sauce 12/14.8oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "146", "label": "GREEN", "pkgSize": "12/14.8 oz.", "price": 18.36, "name": "LC Green Enchilada Sauce (Verdes)"}, {"sku": "145", "label": "RED", "pkgSize": "12/14.8 oz.", "price": 18.36, "name": "LC Red Enchilada Sauce (Rojas)"}]}, {"id": "50316", "baseName": "LC GLS CHI SWT", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "50316", "label": " 12/8.11oz", "pkgSize": " 12/8.11oz", "price": 26.28, "name": "LC GLS CHI SWT"}]}, {"id": "3016", "baseName": "LC Glass Chipotle Diced", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "3016", "label": "12/8.11 oz. ", "pkgSize": "12/8.11 oz. ", "price": 24.72, "name": "LC Glass Chipotle Diced"}]}, {"id": "10530", "baseName": "LC Glass Diced Jalapeno", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "10530", "label": "12/7.4oz", "pkgSize": "12/7.4oz", "price": 16.32, "name": "LC Glass Diced Jalapeno"}]}, {"id": "610", "baseName": "LC Green Mex Sauce", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "610", "label": "6/10", "pkgSize": "6/10", "price": 50.34, "name": "LC Green Mex Sauce"}]}, {"id": "12607", "baseName": "LC Green Mexican Sauce (Can)", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "12607", "label": "12.7.76 oz.", "pkgSize": "12.7.76 oz.", "price": 12.72, "name": "LC Green Mexican Sauce (Can)"}]}, {"id": "3030", "baseName": "LC Green Olives Stuffed w/Jalapeno (Can)", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "3030", "label": "12/4.6 oz.", "pkgSize": "12/4.6 oz.", "price": 19.5, "name": "LC Green Olives Stuffed w/Jalapeno (Can)"}]}, {"id": "810", "baseName": "LC Green Tomatillo", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "810", "label": "6/10", "pkgSize": "6/10", "price": 39.96, "name": "LC Green Tomatillo"}]}, {"id": "488", "baseName": "LC HUITLAC", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "488", "label": "12/13.4oz", "pkgSize": "12/13.4oz", "price": 39.0, "name": "LC HUITLAC 12/13.4oz"}]}, {"id": "928", "baseName": "LC Menudo", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "928", "label": "12/29.5 oz.", "pkgSize": "12/29.5 oz.", "price": 65.16, "name": "LC Menudo"}]}, {"id": "7001", "baseName": "LC Mexican Hot Sauce", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "7001", "label": "24/5 oz.", "pkgSize": "24/5 oz.", "price": 23.76, "name": "LC Mexican Hot Sauce"}]}, {"id": "3002", "baseName": "LC Mexican Sauce 12/16.7oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "3002", "label": "GREEN", "pkgSize": "12/16.7 oz.", "price": 24.96, "name": "LC Green Mex Sauce"}, {"sku": "3001", "label": "HOME STYLE", "pkgSize": "12/16.7 oz.", "price": 24.96, "name": "LC Home Style Sauce"}, {"sku": "3003", "label": "RANCHERA", "pkgSize": "12/16.7 oz.", "price": 24.96, "name": "LC Ranchera Mex Sauce"}, {"sku": "3004", "label": "TAQUERA", "pkgSize": "12/16.7 oz.", "price": 24.96, "name": "LC Taquera Mex Sauce"}, {"sku": "3024", "label": "GUACAMOLE", "pkgSize": "12/16.4oz", "price": 31.8, "name": "LC Guacamole Sauce"}]}, {"id": "3005", "baseName": "LC Mole 12/8-9oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "3005", "label": "RED 8oz", "pkgSize": "12/8.25 oz", "price": 31.7, "name": "LC Red Mole"}, {"sku": "2008", "label": "RED 9oz", "pkgSize": "12/9 oz.", "price": 30.36, "name": "LC Red Mole"}, {"sku": "3006", "label": "GREEN", "pkgSize": "12/8.25 oz", "price": 33.6, "name": "LC Green Mole"}, {"sku": "3007", "label": "ADOBO", "pkgSize": "12/8.25 oz", "price": 33.6, "name": "LC Adobo Mole"}, {"sku": "3008", "label": "PIPIAN", "pkgSize": "12/8.25 oz", "price": 33.0, "name": "LC Pipian Mole"}]}, {"id": "511", "baseName": "LC Nacho Jalape\u00f1o", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "511", "label": "12/12 oz.", "pkgSize": "12/12 oz.", "price": 18.72, "name": "LC Nacho Jalape\u00f1o"}, {"sku": "528", "label": "12/26 oz.", "pkgSize": "12/26 oz.", "price": 33.24, "name": "LC Nacho Jalape\u00f1o"}, {"sku": "907", "label": "24/7 oz.", "pkgSize": "24/7 oz.", "price": 23.76, "name": "LC Nacho Jalape\u00f1o"}, {"sku": "510", "label": "6/10", "pkgSize": "6/10", "price": 45.5, "name": "LC Nacho Jalape\u00f1o"}]}, {"id": "10511", "baseName": "LC Nacho Jalape\u00f1o Glass", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "10511", "label": "12/15.5 oz.", "pkgSize": "12/15.5 oz.", "price": 19.4, "name": "LC Nacho Jalape\u00f1o Glass"}, {"sku": "10540", "label": "12/29.1 oz.", "pkgSize": "12/29.1 oz.", "price": 30.48, "name": "LC Nacho Jalape\u00f1o Glass"}, {"sku": "10520", "label": "12/7.4 oz. ", "pkgSize": "12/7.4 oz. ", "price": 15.6, "name": "LC Nacho Jalape\u00f1o Glass"}, {"sku": "10515", "label": "6/64 oz.", "pkgSize": "6/64 oz.", "price": 27.5, "name": "LC Nacho Jalape\u00f1o Glass"}]}, {"id": "1010", "baseName": "LC Nopalitos", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "1010", "label": "12/15.5 oz.", "pkgSize": "12/15.5 oz.", "price": 21.0, "name": "LC Nopalitos"}, {"sku": "1028", "label": "12/29.1 oz.", "pkgSize": "12/29.1 oz.", "price": 31.92, "name": "LC Nopalitos"}]}, {"id": "12414", "baseName": "LC PEP CHI", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "12414", "label": "12/4.6oz", "pkgSize": "12/4.6oz", "price": 12.0, "name": "LC PEP CHI 12/4.6oz"}]}, {"id": "5147", "baseName": "LC Pep Serrano Torreados", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "5147", "label": "12/7.7 oz.", "pkgSize": "12/7.7 oz.", "price": 15.6, "name": "LC Pep Serrano Torreados 12/7.7 oz"}]}, {"id": "5148", "baseName": "LC Pep Serrano Torreados Nacho", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "5148", "label": "12/7.7 oz.", "pkgSize": "12/7.7 oz.", "price": 15.12, "name": "LC Pep Serrano Torreados Nacho 12/7.7 oz"}]}, {"id": "20212", "baseName": "LC Red Sliced", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "20212", "label": "12/12 oz.", "pkgSize": "12/12 oz.", "price": 21.12, "name": "LC Red Sliced"}, {"sku": "20207", "label": "24/7 oz.", "pkgSize": "24/7 oz.", "price": 24.96, "name": "LC Red Sliced"}]}, {"id": "3050", "baseName": "LC Ref. Pinto Beans", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "3050", "label": "6/10 (12pk 108oz)", "pkgSize": "6/10 (12pk 108oz)", "price": 45.72, "name": "LC Ref. Pinto Beans"}]}, {"id": "3730", "baseName": "LC Refried Special 12/20.5oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "3730", "label": "NO FAT", "pkgSize": "12/20.5oz", "price": 18.36, "name": "LC Refried Pinto No Fat"}, {"sku": "3720", "label": "W/JALAPE\u00d1O", "pkgSize": "12/20.5 oz.", "price": 18.36, "name": "LC Ref. Pinto Beans with jalapeno"}, {"sku": "3265", "label": "W/CHICHARR\u00d3N", "pkgSize": "12/20.5 oz.", "price": 25.58, "name": "LC Ref. Pinto Beans (W/Chicharron)"}, {"sku": "3277", "label": "W/CHIPOTLE", "pkgSize": "12/20.5 oz.", "price": 25.58, "name": "LC Ref. Pinto Beans (W/Chipotle)"}]}, {"id": "3013", "baseName": "LC Salsa 12/16.7oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "3013", "label": "3 CHILES", "pkgSize": "12/16.7oz", "price": 25.92, "name": "LC SAL 3CH 12/16.7oz"}, {"sku": "3014", "label": "ARBOL", "pkgSize": "12/16.5oz  ", "price": 24.0, "name": "LC Chile de Arbol Salsa"}, {"sku": "3020", "label": "SERRANO", "pkgSize": "12/16.7oz", "price": 24.0, "name": "LC SAL SRN 12/16.7oz"}]}, {"id": "607", "baseName": "LC Sauce 24/7oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "607", "label": "GREEN", "pkgSize": "24/7.8 oz.", "price": 21.84, "name": "LC Green Mex Sauce"}, {"sku": "507", "label": "HOME STYLE", "pkgSize": "24/7.76 oz.", "price": 21.84, "name": "LC Home Style Sauce"}, {"sku": "408", "label": "CHIPOTLE", "pkgSize": "24/7.76 oz.", "price": 21.84, "name": "LC Chipotle Sauce"}]}, {"id": "312", "baseName": "LC Serrano Jalape\u00f1o", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "312", "label": "12/12 oz.", "pkgSize": "12/12 oz.", "price": 16.92, "name": "LC Serrano Jalape\u00f1o"}, {"sku": "328", "label": "12/26 oz.", "pkgSize": "12/26 oz.", "price": 30.84, "name": "LC Serrano Jalape\u00f1o"}, {"sku": "307", "label": "24/7 oz.", "pkgSize": "24/7 oz.", "price": 20.88, "name": "LC Serrano Jalape\u00f1o"}, {"sku": "310", "label": "6/10", "pkgSize": "6/10", "price": 46.3, "name": "LC Serrano Jalape\u00f1o"}]}, {"id": "10560", "baseName": "LC Sliced Habanero Glass", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "10560", "label": "12/7.4 oz. ", "pkgSize": "12/7.4 oz. ", "price": 24.36, "name": "LC Sliced Habanero Glass"}]}, {"id": "212", "baseName": "LC Sliced Jalape\u00f1o", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "212", "label": "12/12 oz.", "pkgSize": "12/12 oz.", "price": 17.69, "name": "LC Sliced Jalape\u00f1o"}, {"sku": "228", "label": "12/28 oz.", "pkgSize": "12/28 oz.", "price": 26.7, "name": "LC Sliced Jalape\u00f1o"}, {"sku": "12207", "label": "12/7 oz.", "pkgSize": "12/7 oz.", "price": 12.6, "name": "LC Sliced Jalape\u00f1o"}, {"sku": "207", "label": "24/7 oz. ", "pkgSize": "24/7 oz. ", "price": 22.8, "name": "LC Sliced Jalape\u00f1o"}, {"sku": "210", "label": "6/10", "pkgSize": "6/10", "price": 44.5, "name": "LC Sliced Jalape\u00f1o"}]}, {"id": "20218", "baseName": "LC Sliced Pickled Carrots", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "20218", "label": "12/14.1 oz.", "pkgSize": "12/14.1 oz.", "price": 14.4, "name": "LC Sliced Pickled Carrots"}]}, {"id": "80002", "baseName": "LC Tamales 12/3.88oz", "brand": "La Coste\u00f1a", "variantType": "flavor", "variants": [{"sku": "80002", "label": "GREEN", "pkgSize": "12/3.88 oz.", "price": 12.48, "name": "LC Green Tamales (Verde)"}, {"sku": "80004", "label": "RED", "pkgSize": "12/3.88 oz.", "price": 12.48, "name": "LC Red Tamales (Rojo)"}, {"sku": "80010", "label": "CORN", "pkgSize": "12/3.88 oz.", "price": 12.48, "name": "LC Corn Tamales (Elote)"}, {"sku": "80008", "label": "SWEET", "pkgSize": "12/3.88 oz.", "price": 12.48, "name": "LC Sweet Tamales (Dulce)"}]}, {"id": "908", "baseName": "LC White Hominy", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "908", "label": "6/#10", "pkgSize": "6/#10", "price": 28.0, "name": "LC White Hominy"}]}, {"id": "3575", "baseName": "LC Whole Black Beans", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "3575", "label": "12/40 oz.", "pkgSize": "12/40 oz.", "price": 29.76, "name": "LC Whole Black Beans"}]}, {"id": "112", "baseName": "LC Whole Jalape\u00f1o", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "112", "label": "12/12 oz.", "pkgSize": "12/12 oz.", "price": 14.04, "name": "LC Whole Jalape\u00f1o"}, {"sku": "128", "label": "12/26 oz.", "pkgSize": "12/26 oz.", "price": 19.5, "name": "LC Whole Jalape\u00f1o"}, {"sku": "12107", "label": "12/7 oz.", "pkgSize": "12/7 oz.", "price": 10.56, "name": "LC Whole Jalape\u00f1o"}, {"sku": "107", "label": "24/7 oz.", "pkgSize": "24/7 oz.", "price": 19.44, "name": "LC Whole Jalape\u00f1o"}, {"sku": "110", "label": "6/10", "pkgSize": "6/10", "price": 32.5, "name": "LC Whole Jalape\u00f1o"}]}, {"id": "3570", "baseName": "LC Whole Pinto", "brand": "La Coste\u00f1a", "variantType": "size", "variants": [{"sku": "3570", "label": "12/40 oz.", "pkgSize": "12/40 oz.", "price": 29.76, "name": "LC Whole Pinto"}]}];
+
+// Flat list for updateCart compatibility
+const PRODUCTS = PRODUCT_GROUPS.flatMap(g => g.variants.map(v => ({
+    sku: v.sku,
+    name: v.name,
+    price: v.price,
+    pkgSize: v.pkgSize,
+    brand: g.brand,
+    baseName: g.baseName
+})));
+
+
+/* ============================================================
+   APP STATE
+   ============================================================ */
+let cart = {};
+
+function saveCart() {
+    // Save cart to localStorage for persistence
+    localStorage.setItem('dsd_cart', JSON.stringify(cart));
+}
+
+function loadCart() {
+    const saved = localStorage.getItem('dsd_cart');
+    if (saved) {
+        cart = JSON.parse(saved);
+    }
+}
+let selectedCustomer = null;
+let signaturePad = null;
+let currentPONumber = null;
+let isDrawing = false;
+let currentSection = 'catalog';
+
+const STORAGE = { 
+    customers: 'dsd_customers', 
+    pos: 'dsd_pos', 
+    counter: 'dsd_counter' 
+};
+
+/* ============================================================
+   SHORTHAND SEARCH LOGIC
+   Driver-focused: Fast, forgiving, deterministic matching
+   
+   Supports:
+   - Partial word matching: "mango" → any product with mango
+   - Multi-word: "jm mango" → Jumex + mango
+   - SKU search: "2180" → exact or partial SKU match
+   - Alias matching: "hydro" → HYDR products
+   
+   NO AI guessing - pure string normalization
+   ============================================================ */
+function normalizeText(text) {
+    // Driver-focused: Normalize for fast, forgiving search
+    return text
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, '') // Remove punctuation
+        .replace(/\s+/g, ' ')         // Normalize whitespace
+        .trim();
+}
+
+function tokenize(text) {
+    // Split into searchable tokens
+    return normalizeText(text).split(' ').filter(t => t.length > 0);
+}
+
+function productMatchesSearch(product, searchTokens) {
+    /* ============================================================
+       SEARCH LOGIC - SKU vs Text separation
+       
+       Driver-focused: When searching numbers, prioritize SKU match
+       - Pure numeric search (e.g., "128") → match SKU only
+       - Text search (e.g., "mango") → match name/brand
+       - Mixed (e.g., "jm 2180") → text matches name/brand, numbers match SKU
+       ============================================================ */
+    
+    // Separate tokens into numeric (likely SKU) and text (name/brand)
+    const numericTokens = searchTokens.filter(t => /^\d+$/.test(t));
+    const textTokens = searchTokens.filter(t => !/^\d+$/.test(t));
+    
+    // SKU search: numeric tokens must match SKU (not pack size)
+    const skuNormalized = product.sku.toLowerCase();
+    const skuMatches = numericTokens.every(token => skuNormalized.includes(token));
+    
+    // Text search: match against name and brand (NOT pack size to avoid false matches)
+    const textSearchable = normalizeText(`${product.name} ${product.brand}`);
+    const textMatches = textTokens.every(token => textSearchable.includes(token));
+    
+    // Both must pass (if both types exist)
+    return skuMatches && textMatches;
+}
+
+function handleSearch() {
+    window.currentProductPage = 1;
+    loadCart();
+    const query = document.getElementById('search-input').value;
+    const brandFilter = document.getElementById('brand-filter').value;
+    renderProducts(query, brandFilter);
+}
+
+function loadMoreProducts() {
+    window.currentProductPage = (window.currentProductPage || 1) + 1;
+    const query = document.getElementById('search-input').value;
+    const brandFilter = document.getElementById('brand-filter').value;
+    renderProducts(query, brandFilter);
+}
+
+/* ============================================================
+   BARCODE SCAN - UI Placeholder
+   Driver-focused: Clear entry point for future camera integration
+   ============================================================ */
+function handleScanClick() {
+    // TODO: Integrate with camera/barcode scanner
+    alert('📷 Barcode scanning coming soon!\n\nFor now, type the SKU or product name.');
+    document.getElementById('search-input').focus();
+}
+
+/* ============================================================
+   PRODUCT RENDERING
+   Driver-focused: Large pack sizes, big touch targets
+   ============================================================ */
+function renderProducts(searchQuery = '', brandFilter = '') {
+    const grid = document.getElementById('product-grid');
+    const searchTokens = tokenize(searchQuery);
+    
+    // Filter product groups
+    let filtered = PRODUCT_GROUPS.filter(g => {
+        // Brand filter
+        if (brandFilter && g.brand !== brandFilter) return false;
+        
+        // Search filter
+        if (searchTokens.length > 0) {
+            const textTokens = searchTokens.filter(t => !/^\d+$/.test(t));
+            const numericTokens = searchTokens.filter(t => /^\d+$/.test(t));
+            
+            // Text matches base name or brand
+            const searchText = (g.baseName + ' ' + g.brand).toLowerCase();
+            const textMatch = textTokens.every(t => searchText.includes(t));
+            
+            // Numeric matches any variant SKU
+            const skuMatch = numericTokens.length === 0 || 
+                g.variants.some(v => numericTokens.every(t => v.sku.toLowerCase().includes(t)));
+            
+            return textMatch && skuMatch;
+        }
+        
+        return true;
+    });
+    
+    // Update count
+    // Show cards count and update total products for filtered results
+    document.getElementById('showing-count').textContent = filtered.length;
+    const filteredSKUs = filtered.reduce((sum, g) => sum + g.variants.length, 0);
+    document.getElementById('total-products').textContent = filteredSKUs;
+    
+    if (filtered.length === 0) {
+        grid.innerHTML = '<div class="no-results" style="grid-column:1/-1;"><div class="no-results-icon">🔍</div><p>No products found</p></div>';
+        return;
+    }
+    
+    // Pagination
+    const ITEMS_PER_PAGE = 40;
+    const currentPage = window.currentProductPage || 1;
+    const displayGroups = filtered.slice(0, currentPage * ITEMS_PER_PAGE);
+    
+    grid.innerHTML = displayGroups.map(g => {
+        const brandClass = g.brand.toLowerCase().includes('coste') ? 'brand-costena' : 
+                          g.brand.toLowerCase().includes('jumex') ? 'brand-jumex' : 
+                          g.brand.toLowerCase().includes('kern') ? 'brand-kerns' : '';
+        
+        const isMultiSize = g.variants.length > 1;
+        const firstVariant = g.variants[0];
+        
+        // Check if any variant is in cart
+        const cartVariant = g.variants.find(v => cart[v.sku]?.qty > 0);
+        const hasItemsInCart = !!cartVariant;
+        
+        if (isMultiSize) {
+            // Multi-size product with size selector
+            return `
+                <div class="product-card multi-size ${hasItemsInCart ? 'in-cart' : ''} ${brandClass}" data-group-id="${g.id}">
+                    <div class="product-name">${escapeHtml(g.baseName)}</div>
+                    <div class="product-brand">${g.brand}</div>
+                    
+                    <div class="size-selector">
+                        ${g.variants.map((v, i) => {
+                            const vQty = cart[v.sku]?.qty || 0;
+                            return `<button class="size-btn ${i === 0 ? 'selected' : ''} ${vQty > 0 ? 'has-qty' : ''}" 
+                                onclick="selectVariant(this, '${g.id}')"
+                                data-sku="${v.sku}"
+                                data-price="${v.price}"
+                                data-pkg="${escapeHtml(v.pkgSize)}"
+                                data-name="${escapeHtml(v.name)}">${escapeHtml(v.label)}</button>`;
+                        }).join('')}
+                    </div>
+                    
+                    <div class="product-footer">
+                        <div class="variant-info">
+                            <span class="product-price" id="price-${g.id}">$${firstVariant.price.toFixed(2)}</span>
+                            <span class="variant-sku" id="sku-${g.id}">${firstVariant.sku}</span>
+                        </div>
+                        <div class="product-qty">
+                            <button class="qty-btn" onclick="updateGroupQty('${g.id}', -1)">−</button>
+                            <span class="qty-display ${cart[firstVariant.sku]?.qty > 0 ? 'has-qty' : ''}" id="qty-${g.id}">${cart[firstVariant.sku]?.qty || 0}</span>
+                            <button class="qty-btn add" onclick="updateGroupQty('${g.id}', 1)">+</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else {
+            // Single variant - simpler card
+            const v = firstVariant;
+            const qty = cart[v.sku]?.qty || 0;
+            return `
+                <div class="product-card ${qty > 0 ? 'in-cart' : ''} ${brandClass}">
+                    <div class="product-sku">${v.sku}</div>
+                    <div class="product-name">${escapeHtml(g.baseName)}</div>
+                    <div class="product-pack">${escapeHtml(v.pkgSize)}</div>
+                    <div class="product-brand">${g.brand}</div>
+                    <div class="product-price">$${v.price.toFixed(2)}</div>
+                    <div class="product-qty">
+                        <button class="qty-btn" onclick="updateCart('${v.sku}', -1)" ${qty === 0 ? 'disabled style="opacity:0.3"' : ''}>−</button>
+                        <span class="qty-display ${qty > 0 ? 'has-qty' : ''}">${qty}</span>
+                        <button class="qty-btn add" onclick="updateCart('${v.sku}', 1)">+</button>
+                    </div>
+                </div>
+            `;
+        }
+    }).join('');
+    
+    // Load more button
+    if (filtered.length > displayGroups.length) {
+        grid.innerHTML += `<div style="grid-column:1/-1;padding:16px;"><button class="load-more-btn" onclick="loadMoreProducts()">Load More (${displayGroups.length} of ${filtered.length})</button></div>`;
+    }
+}
+
+// Select a size variant
+function selectVariant(btn, groupId) {
+    const card = btn.closest('.product-card');
+    card.querySelectorAll('.size-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    
+    // Update price and SKU display
+    document.getElementById('price-' + groupId).textContent = '$' + parseFloat(btn.dataset.price).toFixed(2);
+    document.getElementById('sku-' + groupId).textContent = btn.dataset.sku;
+    
+    // Update qty display for this variant
+    const qty = cart[btn.dataset.sku]?.qty || 0;
+    const qtyEl = document.getElementById('qty-' + groupId);
+    qtyEl.textContent = qty;
+    qtyEl.classList.toggle('has-qty', qty > 0);
+}
+
+// Update quantity for grouped product
+function updateGroupQty(groupId, delta) {
+    const card = document.querySelector('[data-group-id="' + groupId + '"]');
+    const selectedBtn = card.querySelector('.size-btn.selected');
+    if (!selectedBtn) return;
+    
+    const sku = selectedBtn.dataset.sku;
+    const price = parseFloat(selectedBtn.dataset.price);
+    const name = selectedBtn.dataset.name;
+    const pkgSize = selectedBtn.dataset.pkg;
+    
+    // Use existing updateCart
+    if (!cart[sku]) {
+        cart[sku] = { sku, name, price, pkgSize, qty: 0 };
+    }
+    
+    cart[sku].qty = Math.max(0, cart[sku].qty + delta);
+    
+    if (cart[sku].qty === 0) {
+        delete cart[sku];
+    }
+    
+    saveCart();
+    updateMiniCart();
+    
+    // Update UI
+    const qty = cart[sku]?.qty || 0;
+    const qtyEl = document.getElementById('qty-' + groupId);
+    qtyEl.textContent = qty;
+    qtyEl.classList.toggle('has-qty', qty > 0);
+    
+    // Update size button
+    selectedBtn.classList.toggle('has-qty', qty > 0);
+    
+    // Update card in-cart state
+    const group = PRODUCT_GROUPS.find(g => g.id === groupId);
+    const anyInCart = group.variants.some(v => cart[v.sku]?.qty > 0);
+    card.classList.toggle('in-cart', anyInCart);
+}
+
+
+function handleSearch() {
+    window.currentProductPage = 1;
+    loadCart();
+    const query = document.getElementById('search-input').value;
+    const brandFilter = document.getElementById('brand-filter').value;
+    renderProducts(query, brandFilter);
+}
+
+function loadMoreProducts() {
+    window.currentProductPage = (window.currentProductPage || 1) + 1;
+    const query = document.getElementById('search-input').value;
+    const brandFilter = document.getElementById('brand-filter').value;
+    renderProducts(query, brandFilter);
+}
+
+/* ============================================================
+   BARCODE SCAN - UI Placeholder
+   Driver-focused: Clear entry point for future camera integration
+   ============================================================ */
+function handleScanClick() {
+    // TODO: Integrate with camera/barcode scanner
+    alert('📷 Barcode scanning coming soon!\n\nFor now, type the SKU or product name.');
+    document.getElementById('search-input').focus();
+}
+
+/* ============================================================
+   PRODUCT RENDERING
+   Driver-focused: Large pack sizes, big touch targets
+   ============================================================ */
+
+/* ============================================================
+   CART MANAGEMENT
+   Driver-focused: Instant visual feedback
+   ============================================================ */
+function updateCart(sku, delta) {
+    const product = PRODUCTS.find(p => p.sku === sku);
+    if (!product) return;
+    
+    if (!cart[sku]) {
+        cart[sku] = { ...product, qty: 0 };
+    }
+    
+    cart[sku].qty += delta;
+    
+    if (cart[sku].qty <= 0) {
+        delete cart[sku];
+    }
+    
+    // Update UI immediately
+    renderProducts(
+        document.getElementById('search-input').value,
+        document.getElementById('brand-filter').value
+    );
+    updateMiniCart();
+    renderCart();
+}
+
+/* ============================================================
+   MINI CART - Floating, always visible
+   Driver-focused: Instant feedback, doesn't block content
+   ============================================================ */
+function updateMiniCart() {
+    const miniCart = document.getElementById('mini-cart');
+    const casesEl = document.getElementById('mini-cart-cases');
+    const totalEl = document.getElementById('mini-cart-total');
+    
+    const items = Object.values(cart);
+    const totalCases = items.reduce((sum, item) => sum + item.qty, 0);
+    const totalAmount = items.reduce((sum, item) => sum + (item.price * item.qty), 0);
+    
+    casesEl.textContent = `${totalCases} case${totalCases !== 1 ? 's' : ''}`;
+    totalEl.textContent = `$${totalAmount.toFixed(2)}`;
+    
+    // Update visual state
+    miniCart.classList.toggle('empty', totalCases === 0);
+    miniCart.classList.toggle('has-items', totalCases > 0);
+    
+    // Hide mini cart when in non-catalog sections
+    miniCart.style.display = (currentSection === 'catalog' || currentSection === 'cart') ? 'flex' : 'none';
+}
+
+function renderCart() {
+    const container = document.getElementById('cart-items');
+    const summary = document.getElementById('cart-summary');
+    const items = Object.values(cart);
+    
+    if (items.length === 0) {
+        container.innerHTML = '<div class="empty-state"><p>Your cart is empty</p></div>';
+        summary.style.display = 'none';
+        document.getElementById('proceed-btn').disabled = true;
+        document.getElementById('clear-cart-btn').style.display = 'none';
+        document.getElementById('cart-item-count').textContent = '';
+        return;
+    }
+    
+    let total = 0;
+    container.innerHTML = items.map(item => {
+        const lineTotal = item.price * item.qty;
+        total += lineTotal;
+        return `
+            <div class="cart-item">
+                <div style="flex:1">
+                    <div class="cart-item-name">${escapeHtml(item.name)}</div>
+                    <div class="cart-item-meta">${item.sku} • ${item.pkgSize}</div>
+                    <div class="cart-item-qty">
+                        <button class="cart-qty-btn" onclick="updateCart('${item.sku}', -1)">−</button>
+                        <span class="cart-qty-display">${item.qty}</span>
+                        <button class="cart-qty-btn" onclick="updateCart('${item.sku}', 1)">+</button>
+                        <span style="margin-left:8px;color:var(--g500)">× $${item.price.toFixed(2)}</span>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <div class="cart-item-total">$${lineTotal.toFixed(2)}</div>
+                    <button class="cart-delete-btn" onclick="removeFromCart('${item.sku}')" title="Remove item">🗑</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+    
+    document.getElementById('cart-total-amount').textContent = '$' + total.toFixed(2);
+    summary.style.display = 'block';
+    document.getElementById('proceed-btn').disabled = false;
+    document.getElementById('clear-cart-btn').style.display = 'block';
+    document.getElementById('cart-item-count').textContent = items.length + ' item' + (items.length !== 1 ? 's' : '');
+}
+
+function removeFromCart(sku) {
+    if (confirm('Remove this item from cart?')) {
+        delete cart[sku];
+        saveCart();
+        renderProducts(
+            document.getElementById('search-input').value,
+            document.getElementById('brand-filter').value
+        );
+        updateMiniCart();
+        renderCart();
+    }
+}
+
+function clearCart() {
+    if (Object.keys(cart).length === 0) return;
+    if (confirm('Clear entire cart? This cannot be undone.')) {
+        cart = {};
+        saveCart();
+        updateMiniCart();
+        renderCart();
+        // Re-render products if we go back to catalog
+        const searchInput = document.getElementById('search-input');
+        const brandFilter = document.getElementById('brand-filter');
+        if (searchInput && brandFilter) {
+            renderProducts(searchInput.value, brandFilter.value);
+        }
+    }
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+function showSection(name) {
+    currentSection = name;
+    
+    // Hide all sections
+    document.querySelectorAll('.section, .cart-section, .po-section, .other-section').forEach(s => {
+        s.classList.remove('active');
+        s.style.display = 'none';
+    });
+    
+    // Show target section
+    const section = document.getElementById(name + '-section');
+    if (section) {
+        section.classList.add('active');
+        section.style.display = 'block';
+    }
+    
+    // Update mini cart visibility
+    updateMiniCart();
+    
+    // Load data for specific sections
+    if (name === 'cart') renderCart();
+    if (name === 'customers') loadCustomerList();
+    if (name === 'history') loadPOHistory();
+}
+
+/* ============================================================
+   PO FLOW
+   ============================================================ */
+function proceedToPO() {
+    if (Object.keys(cart).length === 0) return;
+    
+    let counter = parseInt(localStorage.getItem(STORAGE.counter) || '0') + 1;
+    localStorage.setItem(STORAGE.counter, counter);
+    currentPONumber = 'PO-' + counter.toString().padStart(6, '0');
+    
+    document.getElementById('po-number').textContent = currentPONumber;
+    document.getElementById('po-date').innerHTML = `<strong>${new Date().toLocaleDateString()}</strong><br>${new Date().toLocaleTimeString()}`;
+    
+    const items = Object.values(cart);
+    let subtotal = 0;
+    
+    document.getElementById('po-items').innerHTML = items.map(item => {
+        const lineTotal = item.price * item.qty;
+        subtotal += lineTotal;
+        return `<tr>
+            <td>${item.sku}</td>
+            <td>${escapeHtml(item.name)}<br><small style="color:var(--g500)">${item.pkgSize}</small></td>
+            <td class="text-right">${item.qty}</td>
+            <td class="text-right">$${lineTotal.toFixed(2)}</td>
+        </tr>`;
+    }).join('');
+    
+    const tax = subtotal * 0.0825;
+    const total = subtotal + tax;
+    
+    document.getElementById('po-subtotal').textContent = '$' + subtotal.toFixed(2);
+    document.getElementById('po-tax').textContent = '$' + tax.toFixed(2);
+    document.getElementById('po-total').textContent = '$' + total.toFixed(2);
+    
+    selectedCustomer = null;
+    document.getElementById('customer-search-input').value = '';
+    document.getElementById('selected-customer').style.display = 'none';
+    
+    showSection('po');
+    validatePOForm();
+    
+    setTimeout(() => {
+        if (signaturePad) signaturePad.clear();
+    }, 100);
+}
+
+function backToCatalog() { showSection('catalog'); }
+
+function validatePOForm() {
+    const hasCustomer = selectedCustomer !== null;
+    const hasSig = signaturePad && !signaturePad.isEmpty();
+    document.getElementById('submit-po-btn').disabled = !(hasCustomer && hasSig);
+}
+
+async function submitPO() {
+    if (!selectedCustomer || signaturePad.isEmpty()) return;
+    
+    const submitBtn = document.getElementById('submit-po-btn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = '⏳ Generating PDF...';
+    
+    const items = Object.values(cart);
+    let subtotal = items.reduce((sum, item) => sum + (item.price * item.qty), 0);
+    const tax = subtotal * 0.0825;
+    const total = subtotal + tax;
+    
+    const poRecord = {
+        poNumber: currentPONumber,
+        date: new Date().toISOString(),
+        customer: selectedCustomer,
+        items: items,
+        subtotal, tax, total,
+        signature: signaturePad.toDataURL(),
+        status: 'signed'
+    };
+    
+    try {
+        // Generate PDF
+        const pdfBase64 = await generatePDF(poRecord);
+        
+        submitBtn.textContent = '📧 Sending Email...';
+        
+        // Build HTML table for email body
+        const itemsHtml = items.map(item => {
+            const lineTotal = item.price * item.qty;
+            return `<tr>
+                <td style="padding:8px;border-bottom:1px solid #eee;">${item.sku}</td>
+                <td style="padding:8px;border-bottom:1px solid #eee;">${item.name}<br><small style="color:#666;">${item.pkgSize}</small></td>
+                <td style="padding:8px;border-bottom:1px solid #eee;text-align:center;">${item.qty}</td>
+                <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">$${item.price.toFixed(2)}</td>
+                <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;font-weight:bold;">$${lineTotal.toFixed(2)}</td>
+            </tr>`;
+        }).join('');
+        
+        const emailHtml = `
+<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+    <div style="background:#1a56db;color:white;padding:20px;text-align:center;">
+        <h1 style="margin:0;font-size:24px;">Purchase Order</h1>
+        <p style="margin:8px 0 0;font-size:18px;">${currentPONumber}</p>
+    </div>
+    
+    <div style="padding:20px;background:#f9f9f9;">
+        <table style="width:100%;border-collapse:collapse;">
+            <tr>
+                <td style="padding:10px;vertical-align:top;width:50%;">
+                    <strong style="color:#666;font-size:12px;">VENDOR</strong><br>
+                    <strong>DSD Distribution</strong><br>
+                    Laredo, TX
+                </td>
+                <td style="padding:10px;vertical-align:top;width:50%;">
+                    <strong style="color:#666;font-size:12px;">CUSTOMER</strong><br>
+                    <strong>${selectedCustomer.storeName}</strong><br>
+                    ${selectedCustomer.contactName || ''}<br>
+                    ${selectedCustomer.email}<br>
+                    ${selectedCustomer.phone || ''}
+                </td>
+            </tr>
+        </table>
+        <p style="color:#666;font-size:14px;margin-top:15px;">
+            <strong>Date:</strong> ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}
+        </p>
+    </div>
+    
+    <table style="width:100%;border-collapse:collapse;margin-top:20px;">
+        <thead>
+            <tr style="background:#333;color:white;">
+                <th style="padding:10px;text-align:left;">SKU</th>
+                <th style="padding:10px;text-align:left;">Description</th>
+                <th style="padding:10px;text-align:center;">Qty</th>
+                <th style="padding:10px;text-align:right;">Price</th>
+                <th style="padding:10px;text-align:right;">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${itemsHtml}
+        </tbody>
+    </table>
+    
+    <div style="margin-top:20px;padding:20px;background:#f9f9f9;text-align:right;">
+        <p style="margin:5px 0;font-size:14px;">Subtotal: <strong>$${subtotal.toFixed(2)}</strong></p>
+        <p style="margin:5px 0;font-size:14px;">Tax (8.25%): <strong>$${tax.toFixed(2)}</strong></p>
+        <p style="margin:15px 0 0;font-size:20px;color:#1a56db;"><strong>TOTAL: $${total.toFixed(2)}</strong></p>
+    </div>
+    
+    <div style="margin-top:20px;padding:15px;background:#d1fae5;border-radius:8px;text-align:center;">
+        <p style="margin:0;color:#059669;font-weight:bold;">✓ Order Signed & Confirmed</p>
+    </div>
+    
+    <p style="margin-top:20px;font-size:12px;color:#999;text-align:center;">
+        This order was placed via DSD Order System
+    </p>
+</div>`;
+
+        console.log('Sending HTML email...');
+        
+        const emailParams = {
+            to_email: 'adamthedeveloper01@gmail.com',
+            po_number: currentPONumber,
+            customer_name: selectedCustomer.storeName,
+            customer_email: selectedCustomer.email || 'N/A',
+            total: '$' + total.toFixed(2),
+            items_count: items.length,
+            date: new Date().toLocaleDateString(),
+            message_html: emailHtml
+        };
+        
+        console.log('Email params:', {...emailParams, message_html: '[HTML_CONTENT]'});
+        
+        const response = await emailjs.send('service_3ag3e4o', 'template_kr9s8fa', emailParams);
+        console.log('EmailJS response:', response);
+        
+        // Save to local storage
+        const pos = JSON.parse(localStorage.getItem(STORAGE.pos) || '[]');
+        pos.unshift(poRecord);
+        localStorage.setItem(STORAGE.pos, JSON.stringify(pos));
+        
+        document.getElementById('success-message').textContent = `${currentPONumber} saved and emailed!`;
+        
+        cart = {};
+        updateMiniCart();
+        showSection('success');
+        
+    } catch (error) {
+        console.error('Error:', error);
+        console.error('Full error:', error); alert('Email failed to send. PO saved locally.\n\nError: ' + JSON.stringify(error));
+        
+        // Still save locally even if email fails
+        const pos = JSON.parse(localStorage.getItem(STORAGE.pos) || '[]');
+        pos.unshift(poRecord);
+        localStorage.setItem(STORAGE.pos, JSON.stringify(pos));
+        
+        document.getElementById('success-message').textContent = `${currentPONumber} saved locally (email failed)`;
+        cart = {};
+        updateMiniCart();
+        showSection('success');
+    }
+    
+    submitBtn.disabled = false;
+    submitBtn.textContent = '✓ Complete PO';
+}
+
+async function generatePDF(poRecord) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    const pageWidth = doc.internal.pageSize.getWidth();
+    let y = 20;
+    
+    // Header
+    doc.setFontSize(20);
+    doc.setFont('helvetica', 'bold');
+    doc.text('PURCHASE ORDER', pageWidth / 2, y, { align: 'center' });
+    
+    y += 10;
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'normal');
+    doc.text(poRecord.poNumber, pageWidth / 2, y, { align: 'center' });
+    
+    y += 15;
+    
+    // Vendor & Customer info side by side
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text('VENDOR', 20, y);
+    doc.text('CUSTOMER', 110, y);
+    
+    y += 6;
+    doc.setFont('helvetica', 'normal');
+    doc.text('DSD Distribution', 20, y);
+    doc.text(poRecord.customer.storeName, 110, y);
+    
+    y += 5;
+    doc.text('Laredo, TX', 20, y);
+    if (poRecord.customer.contactName) {
+        doc.text(poRecord.customer.contactName, 110, y);
+        y += 5;
+    }
+    doc.text(poRecord.customer.email, 110, y);
+    
+    y += 5;
+    doc.setFontSize(9);
+    doc.setTextColor(100);
+    doc.text('Date: ' + new Date(poRecord.date).toLocaleDateString() + ' ' + new Date(poRecord.date).toLocaleTimeString(), 20, y);
+    doc.setTextColor(0);
+    
+    y += 15;
+    
+    // Table header
+    doc.setFillColor(240, 240, 240);
+    doc.rect(20, y - 4, pageWidth - 40, 8, 'F');
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('SKU', 22, y);
+    doc.text('Description', 45, y);
+    doc.text('Qty', 130, y, { align: 'right' });
+    doc.text('Price', 155, y, { align: 'right' });
+    doc.text('Total', 185, y, { align: 'right' });
+    
+    y += 8;
+    doc.setFont('helvetica', 'normal');
+    
+    // Table rows
+    for (const item of poRecord.items) {
+        if (y > 250) {
+            doc.addPage();
+            y = 20;
+        }
+        
+        const lineTotal = item.price * item.qty;
+        doc.setFontSize(8);
+        doc.text(item.sku, 22, y);
+        
+        // Truncate long names
+        let name = item.name;
+        if (name.length > 40) name = name.substring(0, 37) + '...';
+        doc.text(name, 45, y);
+        
+        doc.text(item.qty.toString(), 130, y, { align: 'right' });
+        doc.text('$' + item.price.toFixed(2), 155, y, { align: 'right' });
+        doc.text('$' + lineTotal.toFixed(2), 185, y, { align: 'right' });
+        
+        y += 6;
+    }
+    
+    // Totals
+    y += 5;
+    doc.setDrawColor(200);
+    doc.line(130, y, 190, y);
+    y += 8;
+    
+    doc.setFontSize(10);
+    doc.text('Subtotal:', 145, y);
+    doc.text('$' + poRecord.subtotal.toFixed(2), 185, y, { align: 'right' });
+    
+    y += 6;
+    doc.text('Tax (8.25%):', 145, y);
+    doc.text('$' + poRecord.tax.toFixed(2), 185, y, { align: 'right' });
+    
+    y += 8;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text('TOTAL:', 145, y);
+    doc.text('$' + poRecord.total.toFixed(2), 185, y, { align: 'right' });
+    
+    // Signature
+    y += 20;
+    if (y > 230) {
+        doc.addPage();
+        y = 20;
+    }
+    
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text('Customer Signature:', 20, y);
+    
+    y += 5;
+    
+    // Add signature image
+    if (poRecord.signature) {
+        try {
+            doc.addImage(poRecord.signature, 'PNG', 20, y, 80, 30);
+        } catch (e) {
+            console.log('Could not add signature image');
+        }
+    }
+    
+    y += 35;
+    doc.setDrawColor(0);
+    doc.line(20, y, 100, y);
+    y += 5;
+    doc.setFontSize(8);
+    doc.setTextColor(100);
+    doc.text('Signature acknowledges receipt of order', 20, y);
+    
+    // Return as base64 (without the data:application/pdf;base64, prefix for EmailJS)
+    const pdfOutput = doc.output('datauristring');
+    return pdfOutput.split(',')[1];
+}
+
+function startNewOrder() {
+    cart = {};
+    selectedCustomer = null;
+    renderProducts();
+    renderCart();
+    updateMiniCart();
+    showSection('catalog');
+}
+
+/* ============================================================
+   SIGNATURE PAD
+   ============================================================ */
+function initSignaturePad() {
+    const canvas = document.getElementById('signature-pad');
+    const wrapper = document.getElementById('sig-container');
+    const ctx = canvas.getContext('2d');
+    
+    function resize() {
+        const rect = wrapper.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = 150 * dpr;
+        canvas.style.width = rect.width + 'px';
+        canvas.style.height = '150px';
+        ctx.scale(dpr, dpr);
+        ctx.fillStyle = '#f9fafb';
+        ctx.fillRect(0, 0, rect.width, 150);
+        ctx.strokeStyle = '#1f2937';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+    }
+    
+    function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.touches ? e.touches[0] : e;
+        return { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
+    }
+    
+    function start(e) { e.preventDefault(); isDrawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
+    function draw(e) { if (!isDrawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); wrapper.classList.add('signed'); validatePOForm(); }
+    function stop(e) { if (e) e.preventDefault(); isDrawing = false; }
+    
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', stop);
+    canvas.addEventListener('mouseleave', stop);
+    canvas.addEventListener('touchstart', start, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    canvas.addEventListener('touchend', stop, { passive: false });
+    canvas.addEventListener('touchcancel', stop, { passive: false });
+    
+    window.addEventListener('resize', resize);
+    resize();
+    
+    signaturePad = {
+        clear: function() { resize(); wrapper.classList.remove('signed'); },
+        isEmpty: function() { return !wrapper.classList.contains('signed'); },
+        toDataURL: function() { return canvas.toDataURL(); }
+    };
+}
+
+function clearSignature() { if (signaturePad) { signaturePad.clear(); validatePOForm(); } }
+
+/* ============================================================
+   CUSTOMERS
+   ============================================================ */
+function getCustomers() { return JSON.parse(localStorage.getItem(STORAGE.customers) || '[]'); }
+function saveCustomers(c) { localStorage.setItem(STORAGE.customers, JSON.stringify(c)); }
+
+function searchCustomers() {
+    const query = document.getElementById('customer-search-input').value.toLowerCase();
+    const customers = getCustomers();
+    const resultsContainer = document.getElementById('customer-results');
+    
+    const filtered = customers.filter(c => 
+        c.storeName.toLowerCase().includes(query) ||
+        (c.contactName && c.contactName.toLowerCase().includes(query)) ||
+        c.email.toLowerCase().includes(query)
+    ).slice(0, 5);
+    
+    resultsContainer.innerHTML = filtered.map(c => `
+        <div class="customer-result" onclick="selectCustomer('${c.id}')">
+            <div class="customer-result-name">${escapeHtml(c.storeName)}</div>
+            <div class="customer-result-details">${escapeHtml(c.contactName || '')} • ${escapeHtml(c.email)}</div>
+        </div>
+    `).join('') + `<div class="new-customer-btn" onclick="openNewCustomerModal()">+ Add New Customer</div>`;
+    
+    resultsContainer.classList.add('active');
+}
+
+function showCustomerResults() { searchCustomers(); }
+
+function selectCustomer(id) {
+    selectedCustomer = getCustomers().find(c => c.id === id);
+    if (selectedCustomer) {
+        document.getElementById('customer-search-input').value = selectedCustomer.storeName;
+        document.getElementById('selected-customer').innerHTML = `
+            <p><strong>${escapeHtml(selectedCustomer.storeName)}</strong></p>
+            <p>${escapeHtml(selectedCustomer.contactName || '')}</p>
+            <p>${escapeHtml(selectedCustomer.email)}</p>
+        `;
+        document.getElementById('selected-customer').style.display = 'block';
+        document.getElementById('customer-results').classList.remove('active');
+    }
+    validatePOForm();
+}
+
+function openNewCustomerModal() {
+    document.getElementById('new-customer-modal').classList.add('active');
+    document.getElementById('customer-results').classList.remove('active');
+}
+
+function closeNewCustomerModal() {
+    document.getElementById('new-customer-modal').classList.remove('active');
+    ['new-store-name', 'new-contact-name', 'new-email', 'new-phone', 'new-address'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+}
+
+function closeModal(e) { if (e.target.classList.contains('modal-overlay')) closeNewCustomerModal(); }
+
+function saveNewCustomer() {
+    const storeName = document.getElementById('new-store-name').value.trim();
+    const email = document.getElementById('new-email').value.trim();
+    
+    if (!storeName || !email) { alert('Store name and email required'); return; }
+    
+    const newCustomer = {
+        id: 'CUST-' + Date.now().toString(36).toUpperCase(),
+        storeName,
+        contactName: document.getElementById('new-contact-name').value.trim(),
+        email,
+        phone: document.getElementById('new-phone').value.trim(),
+        address: document.getElementById('new-address').value.trim(),
+        createdAt: new Date().toISOString()
+    };
+    
+    const customers = getCustomers();
+    customers.unshift(newCustomer);
+    saveCustomers(customers);
+    closeNewCustomerModal();
+    
+    if (currentSection === 'po') {
+        selectCustomer(newCustomer.id);
+    } else {
+        loadCustomerList();
+    }
+}
+
+function loadCustomerList() {
+    const customers = getCustomers();
+    const container = document.getElementById('customer-list');
+    
+    if (customers.length === 0) {
+        container.innerHTML = '<div class="empty-state"><p>No customers yet</p></div>';
+        return;
+    }
+    
+    container.innerHTML = customers.map(c => `
+        <div class="customer-card">
+            <div class="customer-info">
+                <h3>${escapeHtml(c.storeName)}</h3>
+                <p>${escapeHtml(c.email)}</p>
+                <span class="customer-id">${c.id}</span>
+            </div>
+        </div>
+    `).join('');
+}
+
+function filterCustomerList() {
+    const query = document.getElementById('customer-list-search').value.toLowerCase();
+    const customers = getCustomers().filter(c =>
+        c.storeName.toLowerCase().includes(query) ||
+        c.email.toLowerCase().includes(query)
+    );
+    
+    const container = document.getElementById('customer-list');
+    if (customers.length === 0) {
+        container.innerHTML = '<div class="empty-state"><p>No matching customers</p></div>';
+        return;
+    }
+    
+    container.innerHTML = customers.map(c => `
+        <div class="customer-card">
+            <div class="customer-info">
+                <h3>${escapeHtml(c.storeName)}</h3>
+                <p>${escapeHtml(c.email)}</p>
+                <span class="customer-id">${c.id}</span>
+            </div>
+        </div>
+    `).join('');
+}
+
+function loadPOHistory() {
+    const pos = JSON.parse(localStorage.getItem(STORAGE.pos) || '[]');
+    const container = document.getElementById('po-list');
+    
+    if (pos.length === 0) {
+        container.innerHTML = '<div class="empty-state"><p>No purchase orders yet</p></div>';
+        return;
+    }
+    
+    container.innerHTML = pos.map(po => `
+        <div class="po-card" onclick="alert('${po.poNumber}\n${escapeHtml(po.customer.storeName)}\n$${po.total.toFixed(2)}')">
+            <div class="po-info">
+                <h3>${po.poNumber}</h3>
+                <p>${escapeHtml(po.customer.storeName)} • ${new Date(po.date).toLocaleDateString()}</p>
+            </div>
+            <div style="text-align:right">
+                <div class="po-amount">$${po.total.toFixed(2)}</div>
+                <span class="po-status">Signed</span>
+            </div>
+        </div>
+    `).join('');
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function init() {
+    renderProducts();
+    initSignaturePad();
+    updateMiniCart();
+    // Calculate total SKUs across all groups
+    const totalSKUs = PRODUCT_GROUPS.reduce((sum, g) => sum + g.variants.length, 0);
+    document.getElementById('total-products').textContent = totalSKUs;
+    window.currentProductPage = 1;
+    loadCart();
+    
+    // Close customer dropdown when clicking outside
+    document.addEventListener('click', e => {
+        if (!e.target.closest('.customer-search')) {
+            document.getElementById('customer-results').classList.remove('active');
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize EmailJS
+    emailjs.init("Ve4c2yJOg_8gtReXP");
+    init();
+});
+    </script>
+</body>
+</html>
